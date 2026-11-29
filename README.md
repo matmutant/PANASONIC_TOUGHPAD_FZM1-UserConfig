@@ -88,13 +88,15 @@ xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/brightness-slider-mi
 ### Rear camera support [WIP]
 > [!NOTE]
 > Rear camera is still a black hole in the config. I couldn't make it work and apparently no one else did either.
+> Front camera works, but as a USB device, whereas it seems to also have IPU3 config
 
 dmesg outputs :
 ```
-> $ sudo dmesg | grep -i int3472
+> $ sudo dmesg | grep -i int347
 [    5.901006] int3472-tps68470 i2c-INT3472:05: TPS68470 REVID: 0x21
 [    5.901415] int3472-tps68470 i2c-INT3472:05: error -ENODEV: No board-data found for this model
 ```
+(Only int3472 is found)
 &
 ```
 > $ sudo dmesg | grep -i ipu3
@@ -111,20 +113,414 @@ dmesg outputs :
 
 checking ACPI tables : 
 ```sudo cat /sys/firmware/acpi/tables/DSDT > dsdt.bin``` then ```iasl -d dsdt.bin```  
-Then ```grep -iE "INT3472|TPS68470|CAM|OV|IMX" dsdt.dsl``` contains the following output : 
+contains the following regarding cameras : 
+
+#### IMX135-CRDG2 is the 13Mpx CMOS Sony IMX135 rear camera
+<details>
+  <summary>CAM0: IMX135</summary>
+        
 ```
+    Scope (_SB.PCI0.I2C2)
+    {
         Device (CAM0)
+        {
+            Name (_ADR, Zero)  // _ADR: Address
+            Name (_HID, "INT3471")  // _HID: Hardware ID
+            Name (_CID, "INT3471")  // _CID: Compatible ID
             Name (_DDN, "IMX135-CRDG2")  // _DDN: DOS Device Name
+            Name (_UID, "0")  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                PMIC
+            })
+            Name (_PLD, Package (0x01)  // _PLD: Physical Location of Device
+            {
+                ToPLD (
+                    PLD_Revision           = 0x2,
+                    PLD_IgnoreColor        = 0x1,
+                    PLD_Red                = 0x0,
+                    PLD_Green              = 0x0,
+                    PLD_Blue               = 0x0,
+                    PLD_Width              = 0x0,
+                    PLD_Height             = 0x0,
+                    PLD_UserVisible        = 0x1,
+                    PLD_Dock               = 0x0,
+                    PLD_Lid                = 0x0,
+                    PLD_Panel              = "BACK",
+                    PLD_VerticalPosition   = "CENTER",
+                    PLD_HorizontalPosition = "RIGHT",
+                    PLD_Shape              = "VERTICALRECTANGLE",
+                    PLD_GroupOrientation   = 0x0,
+                    PLD_GroupToken         = 0x0,
+                    PLD_GroupPosition      = 0x0,
+                    PLD_Bay                = 0x0,
+                    PLD_Ejectable          = 0x1,
+                    PLD_EjectRequired      = 0x1,
+                    PLD_CabinetNumber      = 0x0,
+                    PLD_CardCageNumber     = 0x0,
+                    PLD_Reference          = 0x0,
+                    PLD_Rotation           = 0x0,
+                    PLD_Order              = 0x0,
+                    PLD_VerticalOffset     = 0xFFFF,
+                    PLD_HorizontalOffset   = 0xFFFF)
+
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (SBUF, ResourceTemplate ()
+                {
+                    I2cSerialBusV2 (0x0010, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    I2cSerialBusV2 (0x000E, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    I2cSerialBusV2 (0x0050, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    I2cSerialBusV2 (0x0051, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    I2cSerialBusV2 (0x0052, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    I2cSerialBusV2 (0x0053, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                })
                 Return (SBUF) /* \_SB_.PCI0.I2C2.CAM0._CRS.SBUF */
+            }
+
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                If ((SCSS == One))
+                {
+                    Return (0x0F)
+                }
+                Else
+                {
+                    Return (Zero)
+                }
+            }
+
+            Method (SSDB, 0, NotSerialized)
+            {
+                Name (PAR, Buffer (0x6C)
+                {
+                    /* 0000 */  0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // .P......
+                    /* 0008 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0010 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0018 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00,  // ........
+                    /* 0020 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0028 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0030 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0038 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0040 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0048 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x03,  // ........
+                    /* 0050 */  0x09, 0x00, 0x02, 0x01, 0x00, 0x01, 0x00, 0x36,  // .......6
+                    /* 0058 */  0x6E, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // n.......
+                    /* 0060 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0068 */  0x00, 0x00, 0x00, 0x00                           // ....
+                })
                 Return (PAR) /* \_SB_.PCI0.I2C2.CAM0.SSDB.PAR_ */
-        Device (CAM1)
-            Name (_DDN, "OV2740-CRDG2")  // _DDN: DOS Device Name
-                Return (SBUF) /* \_SB_.PCI0.I2C4.CAM1._CRS.SBUF */
-                Return (PAR) /* \_SB_.PCI0.I2C4.CAM1.SSDB.PAR_ */
-            Name (_HID, "INT3472")  // _HID: Hardware ID
-            Name (_CID, "INT3472")  // _CID: Compatible ID
+            }
+
+            Method (_DSM, 4, NotSerialized)  // _DSM: Device-Specific Method
+            {
+                If ((Arg0 == ToUUID ("822ace8f-2814-4174-a56b-5f029fe079ee") /* Unknown UUID */))
+                {
+                    Return ("13P2BAD33")
+                }
+
+                If ((Arg0 == ToUUID ("26257549-9271-4ca4-bb43-c4899d5a4881") /* Unknown UUID */))
+                {
+                    If ((Arg2 == One))
+                    {
+                        Return (0x06)
+                    }
+
+                    If ((Arg2 == 0x02))
+                    {
+                        Return (0x02001000)
+                    }
+
+                    If ((Arg2 == 0x03))
+                    {
+                        Return (0x02000E01)
+                    }
+
+                    If ((Arg2 == 0x04))
+                    {
+                        Return (0x02005002)
+                    }
+
+                    If ((Arg2 == 0x05))
+                    {
+                        Return (0x02005103)
+                    }
+
+                    If ((Arg2 == 0x06))
+                    {
+                        Return (0x02005204)
+                    }
+
+                    If ((Arg2 == 0x07))
+                    {
+                        Return (0x02005305)
+                    }
+                }
+
+                Return (Buffer (One)
+                {
+                     0x00                                             // .
+                })
+            }
+        }
+    }
 ```
-NB : IMX135-CRDG2 is the 13Mpx CMOS Sony IMX135 rear camera (that is currently not working) & OV2740-CRDG2 is the Omnivision 2Mpx front camera
+
+</details>
+
+Device Naming:   
+- The IMX135 camera is explicitly named “CAM0”   
+
+Hardware IDs:  
+- _HID: “INT3471” (Likely refers to a specific controller chip or driver related to the IMX135)
+- _CID: “INT3471” (Similar to _HID, could indicate compatibility information)
+- _DDN: “IMX135-CRDG2” (This strongly suggests that this is indeed the IMX135 camera module.)  
+
+Physical Location:  
+- _PLD describes the camera’s physical placement within the device. It mentions a “BACK” panel, a vertical orientation, and right alignment.  
+
+I2C Address/infos:  
+- The dsdt file doesn’t directly list an I2C address for the IMX135. However, it does define several I2C bus instances (_CRS) with addresses.
+
+#### OV2740-CRDG2 is the Omnivision 2Mpx front camera
+<details>
+  <summary>CAM1: OV2740</summary>
+        
+```
+    Scope (_SB.PCI0.I2C4)
+    {
+        Device (CAM1)
+        {
+            Name (_ADR, Zero)  // _ADR: Address
+            Name (_HID, "INT3474")  // _HID: Hardware ID
+            Name (_CID, "INT3474")  // _CID: Compatible ID
+            Name (_DDN, "OV2740-CRDG2")  // _DDN: DOS Device Name
+            Name (_UID, "0")  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                ^^I2C2.PMIC
+            })
+            Name (_PLD, Package (0x01)  // _PLD: Physical Location of Device
+            {
+                ToPLD (
+                    PLD_Revision           = 0x2,
+                    PLD_IgnoreColor        = 0x1,
+                    PLD_Red                = 0x0,
+                    PLD_Green              = 0x0,
+                    PLD_Blue               = 0x0,
+                    PLD_Width              = 0x0,
+                    PLD_Height             = 0x0,
+                    PLD_UserVisible        = 0x1,
+                    PLD_Dock               = 0x0,
+                    PLD_Lid                = 0x0,
+                    PLD_Panel              = "FRONT",
+                    PLD_VerticalPosition   = "CENTER",
+                    PLD_HorizontalPosition = "RIGHT",
+                    PLD_Shape              = "VERTICALRECTANGLE",
+                    PLD_GroupOrientation   = 0x0,
+                    PLD_GroupToken         = 0x0,
+                    PLD_GroupPosition      = 0x0,
+                    PLD_Bay                = 0x0,
+                    PLD_Ejectable          = 0x1,
+                    PLD_EjectRequired      = 0x1,
+                    PLD_CabinetNumber      = 0x0,
+                    PLD_CardCageNumber     = 0x0,
+                    PLD_Reference          = 0x0,
+                    PLD_Rotation           = 0x0,
+                    PLD_Order              = 0x0,
+                    PLD_VerticalOffset     = 0xFFFF,
+                    PLD_HorizontalOffset   = 0xFFFF)
+
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (SBUF, ResourceTemplate ()
+                {
+                    I2cSerialBusV2 (0x0036, ControllerInitiated, 0x00061A80,
+                        AddressingMode7Bit, "\\_SB.PCI0.I2C4",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                })
+                Return (SBUF) /* \_SB_.PCI0.I2C4.CAM1._CRS.SBUF */
+            }
+
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                If ((SCSS == One))
+                {
+                    Return (0x0F)
+                }
+                Else
+                {
+                    Return (Zero)
+                }
+            }
+
+            Method (SSDB, 0, NotSerialized)
+            {
+                Name (PAR, Buffer (0x6C)
+                {
+                    /* 0000 */  0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // .P......
+                    /* 0008 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0010 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0018 */  0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00,  // ........
+                    /* 0020 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0028 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0030 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0038 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0040 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0048 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0050 */  0x09, 0x00, 0x02, 0x01, 0x00, 0x01, 0x00, 0xF8,  // ........
+                    /* 0058 */  0x24, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // $.......
+                    /* 0060 */  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // ........
+                    /* 0068 */  0x00, 0x00, 0x00, 0x00                           // ....
+                })
+                Return (PAR) /* \_SB_.PCI0.I2C4.CAM1.SSDB.PAR_ */
+            }
+
+            Method (_DSM, 4, NotSerialized)  // _DSM: Device-Specific Method
+            {
+                If ((Arg0 == ToUUID ("822ace8f-2814-4174-a56b-5f029fe079ee") /* Unknown UUID */))
+                {
+                    Return ("4SF259T2")
+                }
+
+                If ((Arg0 == ToUUID ("26257549-9271-4ca4-bb43-c4899d5a4881") /* Unknown UUID */))
+                {
+                    If ((Arg2 == One))
+                    {
+                        Return (One)
+                    }
+
+                    If ((Arg2 == 0x02))
+                    {
+                        Return (0x04003600)
+                    }
+                }
+
+                Return (Buffer (One)
+                {
+                     0x00                                             // .
+                })
+            }
+        }
+    }
+```
+
+</details>
+
+Device Naming:  
+- The second camera is named “CAM1” within the dsdt.
+  
+Hardware IDs:  
+- _HID: “INT3474” (Likely refers to a specific controller chip or driver related to the OV2740).
+- _CID: “INT3474” (Similar to _HID, could indicate compatibility information)
+- _DDN: “OV2740-CRDG2” (This strongly suggests that this is an OV2740 camera module.)
+  
+Physical Location:  
+- _PLD describes the camera’s physical placement on a “FRONT” panel, centered and aligned to the right.
+  
+I2C Address/infos:
+- We see that _CRS defines the I2C bus settings for CAM1.
+- It uses AddressingMode7Bit, indicating a 7-bit addressing scheme common with many I2C devices.
+- The ControllerInitiated setting means the camera itself initiates communication on the bus.
+
+#### Current status of analysis
+Current evidence strongly suggests that the failure occurs before IMX135 probing.
+
+Windows drivers contain multiple TPS68470 platform-specific implementations:
+
+- CrdGTiSensor
+- CrdG2TiSensor
+- SSCrdG2TiSensor
+<details>
+        <summary>(cf iactrllogic64.sys)</summary>
+
+```
+        > $ strings iactrllogic64.sys | grep -i "CrdG"
+tps68470::SSCrdG2TiClock::SetHCLKAB
+tps68470::SSCrdG2TiGpio::GpioOper
+tps68470::SSCrdG2TiSensor::SSCrdG2TiSensor
+tps68470::SSCrdG2TiSensor::SetSensorConf
+tps68470::SSCrdG2TiSensor::SensorPowerOn
+tps68470::SSCrdG2TiSensor::SensorPowerOff
+tps68470::SSCrdG2TiSensor::MclkOutput
+tps68470::SSCrdG2TiSensor::SetGpio
+tps68470::SSCrdG2TiSensor::SetI2CDaisyChain
+tps68470::CrdGTiGpio::GpioOper
+tps68470::CrdG2TiGpio::GpioOper
+tps68470::CrdG2TiQuantaGpio::GpioOper
+tps68470::CrdGTiSensor::CrdGTiSensor
+tps68470::CrdGTiSensor::SetSensorConf
+tps68470::CrdGTiSensor::SensorPowerOn
+tps68470::CrdGTiSensor::SensorPowerOff
+tps68470::CrdGTiSensor::MclkOutput
+tps68470::CrdGTiSensor::SetGpio
+tps68470::CrdG2TiSensor::CrdG2TiSensor
+tps68470::CrdG2TiSensor::SetSensorConf
+tps68470::CrdG2TiSensor::SensorPowerOn
+tps68470::CrdG2TiSensor::SensorPowerOff
+tps68470::CrdG2TiSensor::MclkOutput
+tps68470::CrdG2TiSensor::SetGpio
+up6641::CrdGUpiGpio::GpioOper
+up6641::CrdG2UpiGpio::GpioOper
+up6641::CrdGUpiSensor::CrdGUpiSensor
+up6641::CrdGUpiSensor::SetSensorConf
+up6641::CrdGUpiSensor::SensorPowerOn
+up6641::CrdGUpiSensor::SensorPowerOff
+up6641::CrdGUpiSensor::MclkOutput
+up6641::CrdGUpiSensor::SetGpio
+up6641::CrdG2UpiSensor::CrdG2UpiSensor
+up6641::CrdG2UpiSensor::SetSensorConf
+up6641::CrdG2UpiSensor::SensorPowerOn
+up6641::CrdG2UpiSensor::SensorPowerOff
+up6641::CrdG2UpiSensor::MclkOutput
+up6641::CrdG2UpiSensor::SetGpio
+```
+ 
+</details>
+
+
+providing:
+
+- GPIO handling
+- MCLK generation
+- I²C daisy-chain configuration
+- voltage rail control
+- sensor power sequencing
+
+The Panasonic ACPI tables expose:
+
+- INT3471 (IMX135 sensor)
+- INT3472 (TPS68470 PMIC)
+- module identifier "13P2BAD33"
+- six camera-related I²C devices
+
+Linux successfully detects the TPS68470 PMIC but aborts initialization with:
+
+    No board-data found for this model
+
+The absence of IMX135 and OV2740 entities in the media graph indicates that sensor power-up and board-specific initialization never complete.
+
 
 ## Bunsenlabs
 Specific config can be seen [here](https://github.com/matmutant/Bunsenlabs-UserConfig)
