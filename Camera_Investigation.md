@@ -928,4 +928,301 @@ interestingly enough, a [similar approach](https://lkml.rescloud.iu.edu/hypermai
 
 first things first, we need to patch the 6.12 kernel I use for my Debian install with  [modifications](https://github.com/torvalds/linux/commit/bca5cfbb694d66a1c482d0c347eee80f6afbc870#diff-81507e1ed134e815976be17eb402c455add90a759f19c56c49178606c1d43beb) made for the 7212 to work.
 
+---
 
+# Experimental Validation: Dell 7212 Board Data on Panasonic FZ-M1
+
+## Summary
+
+A proof-of-concept kernel patch was developed and tested by adding a new DMI entry for the Panasonic FZ-M1:
+
+```c
+{
+    .matches = {
+        DMI_EXACT_MATCH(DMI_SYS_VENDOR,
+                        "Panasonic Corporation"),
+        DMI_EXACT_MATCH(DMI_PRODUCT_NAME,
+                        "FZM1-3"),
+    },
+    .driver_data = (void *)&dell_7212_tps68470_board_data,
+},
+```
+
+using the existing Dell Latitude 7212 TPS68470 platform description as a temporary substitute.
+
+---
+
+## Validation of the Initial Hypothesis
+
+The original investigation concluded that camera initialization was failing because the Panasonic FZ-M1 was not present in:
+
+```c
+int3472_tps68470_board_data_table[]
+```
+
+causing the TPS68470 probe to abort immediately.
+
+### Before the patch
+
+```text
+int3472-tps68470 i2c-INT3472:05: TPS68470 REVID: 0x21
+int3472-tps68470 i2c-INT3472:05: error -ENODEV: No board-data found for this model
+```
+
+### After the patch
+
+```text
+int3472-tps68470 i2c-INT3472:05: TPS68470 REVID: 0x21
+```
+
+The following message completely disappeared:
+
+```text
+No board-data found for this model
+```
+
+This experimentally confirms that the Panasonic FZ-M1 was indeed blocked by the lack of TPS68470 board-data support.
+
+---
+
+## TPS68470 Platform Devices Now Created
+
+After loading the patched module, Linux successfully creates all expected TPS68470 subdevices:
+
+```text
+tps68470-clk
+tps68470-gpio
+tps68470-regulator
+```
+
+Verified via sysfs:
+
+```text
+/sys/bus/platform/devices/tps68470-clk
+/sys/bus/platform/devices/tps68470-gpio
+/sys/bus/platform/devices/tps68470-regulator
+```
+
+and:
+
+```text
+/sys/devices/.../i2c-INT3472:05/tps68470-clk
+/sys/devices/.../i2c-INT3472:05/tps68470-gpio
+/sys/devices/.../i2c-INT3472:05/tps68470-regulator
+```
+
+This demonstrates that:
+
+```text
+Clock provider initialization succeeds
+GPIO provider initialization succeeds
+Regulator provider initialization succeeds
+```
+
+Therefore, TPS68470 setup now proceeds significantly further than on an unmodified kernel.
+
+---
+
+## Current Camera State
+
+### Working
+
+```text
+ipu3-imgu
+ipu3-cio2
+Intel IPU3 firmware
+TPS68470 initialization
+TPS68470 clock provider
+TPS68470 GPIO provider
+TPS68470 regulator provider
+```
+
+### Still Missing
+
+```text
+IMX135 sensor registration
+OV2740 sensor registration
+Camera entities in media topology
+Functional V4L2 camera pipeline
+```
+
+---
+
+## Media Topology After Patch
+
+The media graph still only exposes the IPU3 processing blocks:
+
+```text
+ipu3-imgu 0
+ipu3-imgu 1
+```
+
+No camera sensors appear.
+
+Missing entities:
+
+```text
+IMX135
+OV2740
+```
+
+This confirms that TPS68470 initialization is no longer the blocking issue.
+
+---
+
+## ACPI State After Patch
+
+The following ACPI devices are present:
+
+```text
+INT3470:00
+INT3471:00
+INT3471:01
+INT3472:00
+INT3472:01
+INT3472:02
+INT3472:03
+INT3472:04
+INT3472:05
+INT3472:06
+INT3472:07
+INT3472:08
+INT3474:00
+INT3477:00
+```
+
+Camera-related ACPI objects remain visible:
+
+```text
+INT3471:00
+INT3471:01
+```
+
+### INT3471:00
+
+```text
+Path: \_SB_.PCI0.I2C2.CAM0
+UID : 0
+ADR : 0x00000000
+```
+
+### INT3471:01
+
+```text
+Path: \_SB_.PCI0.LNK2
+UID : 2
+ADR : 0x00000000
+```
+
+However, neither device is currently bound to a Linux sensor driver.
+
+---
+
+## Important Discovery: INT3477 vs INT3479
+
+The Dell 7212 board-data uses GPIO mappings attached to:
+
+```text
+i2c-INT3479:00
+```
+
+via:
+
+```c
+GPIO_LOOKUP("tps68470-gpio", 3, "reset", GPIO_ACTIVE_LOW)
+GPIO_LOOKUP("tps68470-gpio", 4, "powerdown", GPIO_ACTIVE_LOW)
+```
+
+The Panasonic FZ-M1, however, exposes:
+
+```text
+INT3477:00
+```
+
+and no visible:
+
+```text
+i2c-INT3479:00
+```
+
+device appears in sysfs.
+
+This suggests that while the Dell 7212 board-data is sufficient to initialize TPS68470 itself, it may not fully match the Panasonic camera topology.
+
+---
+
+## Updated Understanding
+
+The investigation has now experimentally demonstrated the following progression:
+
+```text
+Before patch:
+
+No TPS68470 board-data
+        ↓
+TPS68470 probe aborted
+        ↓
+No clock provider
+No GPIO provider
+No regulator provider
+        ↓
+No possibility of sensor initialization
+```
+
+```text
+After patch:
+
+TPS68470 board-data found
+        ↓
+TPS68470 probe succeeds
+        ↓
+tps68470-clk created
+tps68470-gpio created
+tps68470-regulator created
+        ↓
+Sensor initialization still fails
+```
+
+The bottleneck has therefore moved from:
+
+```text
+TPS68470 platform initialization
+```
+
+to:
+
+```text
+Camera sensor discovery
+GPIO mapping
+INT3471/INT3477 integration
+IMX135 / OV2740 registration
+```
+
+---
+
+## Updated Conclusion
+
+The Panasonic FZ-M1 camera stack was definitively blocked by missing TPS68470 board-data support.
+
+The experimental Dell 7212 board-data mapping successfully:
+
+```text
+Removes the -ENODEV failure
+Allows TPS68470 initialization
+Creates clock, GPIO and regulator platform devices
+```
+
+The remaining issue is no longer TPS68470-related.
+
+Current evidence suggests that the next blocker lies in the connection between:
+
+```text
+INT3471
+INT3477
+IMX135
+OV2740
+```
+
+and the GPIO/regulator mappings required for sensor registration.
+
+A future Panasonic-specific board-data implementation will likely need to be derived from the Dell 7212 profile while adapting it to the actual INT3477-based camera topology exposed by the FZ-M1 firmware.
