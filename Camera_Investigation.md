@@ -494,6 +494,8 @@ we could try :
 },
 ```
 
+interestingly enough, a [similar approach](https://lkml.rescloud.iu.edu/hypermail/linux/kernel/2608.1/00819.html) has been done for 7320 detachable.
 
+first things first, we need to patch the 6.12 kernel I use for my Debian install with  [modifications](https://github.com/torvalds/linux/commit/bca5cfbb694d66a1c482d0c347eee80f6afbc870#diff-81507e1ed134e815976be17eb402c455add90a759f19c56c49178606c1d43beb) made for the 7212 to work.
 
 
