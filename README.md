@@ -31,19 +31,18 @@ I got the following pinout for the little 4 pins port near the pogo pins of the 
 
 #### FZ-VEBM12 Docking port analysis
 
-- GND: 1, 5, 8, 15, 18, 21, 24 
-- ? but shorted together: 2, 3, 4
-- (5VCC from tablet): 6, 7
-- +5.2V: 9
-- 100Ω bridge: 10, 12
-- ?: 11
-- +3.3V: 13, 14
-- (D- from tablet): 16
-- (D+ from tablet): 17
-- ?: 19
-- ?: 20
-- ?: 22
-- ?: 23 
+- GND: 1, 5, 8, 11, 15, 18, 21, 24   
+- DCIN: 2, 3, 4 (16V supply from the docking port to the tablet, tolerance being 15.2V-17.6V)  
+- 5VCC from tablet: 6, 7 (used for USB supply)  
+- DOCKING#: 9 (pulled high when disconnected, not used by the KB so it should be what makes the tablet identify connection to a dock and not a KB, measured 33kΩ, but found sources saying 47kΩ)  
+- DOCKING/ACCESSORY: 10(# pulled high when disconnected), 12 (loop, connection detection to dock or KB)  
+- +3.3V (role unknown, potentially reserved dev pins): 13, 14  
+- USB2.0 D-: 16  
+- USB2.0 D+: 17  
+- USB3.0 TX+: 19  
+- USB3.0 TX-: 20  
+- USB3.0 RX+: 22  
+- USB3.0 RX-: 23   
 
 ## Panasonic Recovery Disc Creation Utility
 [Recovery Disc Creation Utility (Recovery Image Downloading Edition) for Windows 10 Recovery Image Download Service (v5.00L10) - Windows 10 preinstalled model ](https://global-pc-support.connect.panasonic.com/dldocs/079074)
