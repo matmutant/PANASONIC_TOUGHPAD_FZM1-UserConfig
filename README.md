@@ -66,6 +66,8 @@ See the excellent work done by MichaelH1981: [FZ-M1-Touch-Mode](https://github.c
 
 Making it possible to use stock Panasonic passive stylus which was not possible until September 2026.
 
+Alternatively, this [python script](https://github.com/morganlowe/fzm1-linux-pen-enabler) by morganlowe takes another path to get the same result, use the approach you prefer.
+
 ### Programmable buttons
 In order to make programmable buttons work, two opposite approaches have been used : 
 - Specific [kernel module](https://github.com/matmutant/tbtn-driver) adapted for the FZ-M1 based on [tbtn driver](https://github.com/matmutant/tbtn-driver) for FZ-G1.
